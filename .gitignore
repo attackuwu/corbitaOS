@@ -6,3 +6,4 @@ build/
 *.fd
 "@ | Set-Content .gitignore -Encoding UTF8
 git init
+__pycache__/
