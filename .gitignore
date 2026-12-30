@@ -1,0 +1,8 @@
+@"
+build/
+*.obj
+*.o
+*.efi
+*.fd
+"@ | Set-Content .gitignore -Encoding UTF8
+git init
