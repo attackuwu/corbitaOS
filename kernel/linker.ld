@@ -3,6 +3,7 @@ ENTRY(kmain)
 SECTIONS
 {
     . = 0x100000;
+    __kernel_start = .;
 
     .text : ALIGN(16)
     {

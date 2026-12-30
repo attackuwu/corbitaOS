@@ -644,7 +644,7 @@ CB_STATIC_ASSERT(sizeof(EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE) == 40, gop_mode_size)
 CB_STATIC_ASSERT(sizeof(EFI_MEMORY_DESCRIPTOR) == 40, mem_desc_size);
 CB_STATIC_ASSERT(sizeof(ELF64_EHDR) == 64, elf_ehdr_size);
 CB_STATIC_ASSERT(sizeof(ELF64_PHDR) == 56, elf_phdr_size);
-CB_STATIC_ASSERT(sizeof(CORBITA_BOOT_INFO) == 72, bootinfo_size);
+CB_STATIC_ASSERT(sizeof(CORBITA_BOOT_INFO) == 88, bootinfo_size);
 CB_STATIC_ASSERT(CB_OFFSETOF(EFI_SIMPLE_TEXT_OUTPUT_PROTOCOL, SetAttribute) == 40, con_attr_off);
 CB_STATIC_ASSERT(CB_OFFSETOF(EFI_SIMPLE_TEXT_OUTPUT_PROTOCOL, ClearScreen) == 48, con_clear_off);
 CB_STATIC_ASSERT(CB_OFFSETOF(EFI_FILE_PROTOCOL, GetInfo) == 64, file_info_off);
@@ -1742,6 +1742,9 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE ImageHandle, EFI_SYSTEM_TABLE *SystemTable
     (VOID)cb_print_kv_hex(con, L"Descriptor size : ", (UINT64)mm.DescriptorSize);
     (VOID)cb_print_kv_dec(con, L"Map key         : ", (UINT64)mm.MapKey);
     (VOID)cb_print_kv_dec(con, L"Descriptors     : ", desc_count);
+    boot_info->MemoryMapAddress = (UINT64)(UINTN)mm.Map;
+    boot_info->MemoryMapCount = (UINT32)desc_count;
+    boot_info->MemoryMapDescriptorSize = (UINT32)mm.DescriptorSize;
     (VOID)cb_print(con, L"[INFO] Exiting boot services and starting kernel...\r\n");
 
     status = corbita_exit_boot_services(SystemTable, ImageHandle, &mm);
