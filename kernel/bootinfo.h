@@ -4,7 +4,7 @@
 /*
  * Shared between the UEFI loader (arch/x64/boot/boot.c) and the kernel
  * (kernel/main.c). Only plain unsigned types are used so the header can be
- * included by both freestanding environments.
+ * includedby both freestanding environments.
  */
 
 #define CORBITA_BOOTINFO_MAGIC 0x4F494243u /* "CBIO" in little-endian memory */
