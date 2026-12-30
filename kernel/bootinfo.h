@@ -2,12 +2,12 @@
 #define CORBITA_BOOTINFO_H
 
 /*
- * Shared between the UEFI loader (arch/x64/boot/boot.c), the kernel and the
- * userspace ABI. Only plain unsigned types are used so the header can be
- * included by both freestanding environments.
+ * Общий заголовок для UEFI-загрузчика (arch/x64/boot/boot.c), ядра и
+ * ABI пользовательского пространства. Используются только обычные
+ * беззнаковые типы, чтобы заголовок подключался в обоих freestanding-окружениях.
  */
 
-#define CORBITA_BOOTINFO_MAGIC 0x4F494243u /* "CBIO" in little-endian memory */
+#define CORBITA_BOOTINFO_MAGIC 0x4F494243u /* "CBIO" в памяти little-endian */
 #define CORBITA_BOOTINFO_VERSION 2u
 
 #define CORBITA_PIXEL_RGB_RESERVED 0u
@@ -15,7 +15,7 @@
 #define CORBITA_PIXEL_BITMASK 2u
 #define CORBITA_PIXEL_BLT_ONLY 3u
 
-/* UEFI memory types, copied from the firmware specification. */
+/* Типы памяти UEFI, скопированные из спецификации прошивки. */
 #define CORBITA_MEMORY_CONVENTIONAL 7u
 #define CORBITA_MEMORY_LOADER_CODE 1u
 #define CORBITA_MEMORY_LOADER_DATA 2u
@@ -38,7 +38,7 @@ typedef struct {
     unsigned int GreenMask;
     unsigned int BlueMask;
     unsigned int Reserved;
-    /* UEFI memory map snapshot (array of descriptors, stride in bytes). */
+    /* Снимок карты памяти UEFI (массив дескрипторов, шаг в байтах). */
     unsigned long long MemoryMapAddress;
     unsigned int MemoryMapCount;
     unsigned int MemoryMapDescriptorSize;

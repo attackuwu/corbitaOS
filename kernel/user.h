@@ -4,9 +4,10 @@
 #include <stdint.h>
 
 /*
- * Userspace virtual layout. Keep in sync with userspace/user.ld.
- *   [USER_CODE_BASE, USER_CODE_BASE + USER_CODE_MAX_SIZE)  shell image
- *   [USER_STACK_BASE, USER_STACK_TOP)                      user stack
+ * Виртуальная раскладка пользовательского пространства. Держать в
+ * соответствии с userspace/user.ld.
+ *   [USER_CODE_BASE, USER_CODE_BASE + USER_CODE_MAX_SIZE)  образ оболочки
+ *   [USER_STACK_BASE, USER_STACK_TOP)                      стек пользователя
  */
 #define USER_CODE_BASE 0x0000008000000000ULL
 #define USER_CODE_MAX_SIZE 0x100000ULL

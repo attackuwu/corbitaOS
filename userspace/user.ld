@@ -2,7 +2,7 @@ ENTRY(_start)
 
 SECTIONS
 {
-    /* Must match USER_CODE_BASE in kernel/user.h. */
+    /* Должно совпадать с USER_CODE_BASE в kernel/user.h. */
     . = 0x0000008000000000;
 
     .text : ALIGN(16)

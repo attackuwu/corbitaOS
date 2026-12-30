@@ -86,12 +86,12 @@ static int fat_mount_on_dev(uint16_t base, uint8_t slave)
     }
     ata_set_device(base, slave);
 
-    /* Superfloppy check at LBA 0 */
+    /* Проверка superfloppy по LBA 0 */
     if (fat_parse_bpb(mbr, 0u)) {
         return 1;
     }
 
-    /* Check MBR partition table */
+    /* Проверка таблицы разделов MBR */
     if (mbr[510] == 0x55u && mbr[511] == 0xAAu) {
         for (p = 0; p < 4u; ++p) {
             const uint8_t *e = mbr + 446u + p * 16u;
@@ -391,7 +391,7 @@ int fat_chdir(const char *arg)
     if (arg[0] == '/') {
         str_copy(g_fs.cwd_path, arg, sizeof(g_fs.cwd_path));
     } else if (str_eq(arg, ".")) {
-        /* unchanged */
+        /* без изменений */
     } else if (str_eq(arg, "..")) {
         size_t l = str_length(g_fs.cwd_path);
         while (l > 1u && g_fs.cwd_path[l - 1u] != '/') {

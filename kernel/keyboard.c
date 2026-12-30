@@ -36,7 +36,7 @@ int kbd_read_key(void)
             __asm__ volatile("pause");
             continue;
         }
-        /* Skip mouse data (AUX bit 5) if present */
+        /* Пропускаем данные мыши (бит AUX 5), если они есть */
         if ((status & 0x20u) != 0u) {
             (void)inb(0x60u);
             continue;

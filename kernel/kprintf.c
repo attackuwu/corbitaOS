@@ -99,8 +99,8 @@ static void emit_number(uint64_t value, unsigned int base, int uppercase,
     }
 
     /*
-     * For %#o, make sure the first printed digit is '0' without adding a
-     * second one when the digits or precision already start with zero.
+     * Для %#o гарантируем, что первая напечатанная цифра — '0', не добавляя
+     * вторую, если цифры или точность уже начинаются с нуля.
      */
     if (base == 8u && (flags & KPRINTF_ALT) != 0u) {
         if (digit_count == 0) {
@@ -402,11 +402,11 @@ static void kprintf_format(va_list *ap, const char *format)
 }
 
 /*
- * kprintf supports:
+ * kprintf поддерживает:
  *   %c %s %% %d %i %u %o %x %X %p
- * Flags: '-', '+', ' ', '0', '#'
- * Width and precision (including '*' for both)
- * Length modifiers: hh, h, l, ll, z
+ * Флаги: '-', '+', ' ', '0', '#'
+ * Ширину и точность (включая '*' для обоих)
+ * Модификаторы длины: hh, h, l, ll, z
  */
 void kprintf(const char *format, ...)
 {
@@ -417,6 +417,8 @@ void kprintf(const char *format, ...)
     }
 
     va_start(ap, format);
+    console_begin_batch();
     kprintf_format(&ap, format);
+    console_end_batch();
     va_end(ap);
 }

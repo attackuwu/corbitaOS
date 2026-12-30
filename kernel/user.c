@@ -10,12 +10,12 @@
 #include "vmm.h"
 
 /*
- * Userspace program loader.
+ * Загрузчик пользовательских программ.
  *
- * The shell is stored on the boot volume as a flat binary and is mapped into
- * the dedicated userspace PML4 slot with 4 KiB USER pages. The kernel then
- * drops to ring 3 with an iretq frame; there is no way back into ring 0
- * except through the int 0x80 gate.
+ * Оболочка хранится на загрузочном томе как плоский бинарник и отображается
+ * в выделенный слот PML4 пользователя 4-КиБ страницами с флагом USER. Затем
+ * ядро переходит в кольцо 3 через кадр iretq; вернуться в кольцо 0 можно
+ * только через шлюз int 0x80.
  */
 
 #define SHELL_PATH "/EFI/CORBITA/SHELL.BIN"

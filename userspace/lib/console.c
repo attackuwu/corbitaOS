@@ -22,7 +22,7 @@ void con_putc(char c)
     con_write(&c, 1);
 }
 
-/* keep console.c free of the string header: tiny local length helper */
+/* не подключаем string.h в console.c: маленький локальный помощник длины */
 static size_t str_length_local(const char *s)
 {
     size_t n = 0;

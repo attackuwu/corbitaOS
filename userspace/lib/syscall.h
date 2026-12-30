@@ -3,7 +3,7 @@
 
 #include <stdint.h>
 
-/* System call numbers. Keep in sync with kernel/syscall.h. */
+/* Номера системных вызовов. Держать в соответствии с kernel/syscall.h. */
 #define SYS_PUTS 1
 #define SYS_CLEAR 2
 #define SYS_GETKEY 3
@@ -21,6 +21,16 @@
 #define SYS_READ 15
 #define SYS_REBOOT 16
 #define SYS_HALT 17
+#define SYS_PCI_LIST 18
+#define SYS_VIRTIO_INFO 19
+#define SYS_MEM_INFO 20
+#define SYS_MBR_LIST 21
+#define SYS_MBR_SET 22
+#define SYS_MKFS 23
+#define SYS_MKDIR 24
+#define SYS_WRITE_FILE 25
+#define SYS_REMOVE 26
+#define SYS_RENAME 27
 
 #define SYS_ERR_NOT_MOUNTED (-1L)
 #define SYS_ERR_NOT_FOUND (-2L)
@@ -72,7 +82,7 @@ typedef struct __attribute__((packed)) {
     uint32_t ata_slave;
 } sys_fsinfo;
 
-/* Mirror of kernel/bootinfo.h CORBITA_BOOT_INFO. */
+/* Зеркало CORBITA_BOOT_INFO из kernel/bootinfo.h. */
 typedef struct {
     uint32_t Magic;
     uint32_t Version;
@@ -96,6 +106,56 @@ typedef struct {
 typedef char corbita_user_bootinfo_size_must_be_88[
     (sizeof(sys_boot_info) == 88) ? 1 : -1
 ];
+
+typedef struct __attribute__((packed)) {
+    uint8_t  bus;
+    uint8_t  slot;
+    uint8_t  func;
+    uint8_t  class_code;
+    uint8_t  subclass;
+    uint8_t  cap_ptr;
+    uint16_t vendor_id;
+    uint16_t device_id;
+} sys_pci_dev;
+
+typedef struct __attribute__((packed)) {
+    uint8_t  bus;
+    uint8_t  slot;
+    uint8_t  func;
+    uint8_t  is_modern;
+    uint16_t device_id;
+    uint16_t reserved;
+} sys_virtio_entry;
+
+typedef struct __attribute__((packed)) {
+    uint32_t count;
+    uint32_t blk_ready;
+    uint64_t blk_capacity;
+    uint32_t net_ready;
+    uint8_t  net_mac[6];
+    uint16_t reserved;
+    sys_virtio_entry devs[16];
+} sys_virtio_info;
+
+typedef struct __attribute__((packed)) {
+    uint64_t total_frames;
+    uint64_t free_frames;
+    uint64_t used_frames;
+} sys_mem_info;
+
+typedef struct __attribute__((packed)) {
+    uint8_t  bootable;
+    uint8_t  type;
+    uint16_t reserved;
+    uint32_t lba_start;
+    uint32_t sector_count;
+} sys_mbr_entry;
+
+typedef struct __attribute__((packed)) {
+    uint32_t backend;
+    uint32_t mbr_valid;
+    sys_mbr_entry parts[4];
+} sys_mbr_data;
 
 long syscall4(long number, long a1, long a2, long a3, long a4);
 

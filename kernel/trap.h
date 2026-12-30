@@ -3,7 +3,7 @@
 
 #include <stdint.h>
 
-/* Layout of the stack frame built by isr.S (low addresses first). */
+/* Раскладка кадра стека, формируемого isr.S (младшие адреса первыми). */
 typedef struct __attribute__((packed)) {
     uint64_t r15;
     uint64_t r14;

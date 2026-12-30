@@ -5,13 +5,13 @@
 #include "string.h"
 
 /*
- * Global Descriptor Table for x86_64 long mode:
- *   0x00 null
- *   0x08 kernel code (DPL0)
- *   0x10 kernel data (DPL0)
- *   0x18 user code   (DPL3)
- *   0x20 user data   (DPL3)
- *   0x28 16-byte TSS descriptor
+ * Глобальная таблица дескрипторов (GDT) для длинного режима x86_64:
+ *   0x00 нулевой дескриптор
+ *   0x08 код ядра   (DPL0)
+ *   0x10 данные ядра (DPL0)
+ *   0x18 код пользователя (DPL3)
+ *   0x20 данные пользователя (DPL3)
+ *   0x28 16-байтовый дескриптор TSS
  */
 
 typedef struct __attribute__((packed)) {
@@ -19,7 +19,7 @@ typedef struct __attribute__((packed)) {
     uint64_t base;
 } GDT_PTR;
 
-/* 64-bit Task State Segment (104 bytes). */
+/* 64-битный сегмент состояния задачи TSS (104 байта). */
 typedef struct __attribute__((packed)) {
     uint32_t reserved0;
     uint64_t rsp0;
@@ -53,7 +53,7 @@ static void gdt_set_tss(uint64_t base, uint32_t limit)
 
     low = ((uint64_t)(limit & 0xFFFFu)) |
           ((base & 0xFFFFFFULL) << 16) |
-          ((uint64_t)0x89u << 40) | /* present, available 64-bit TSS */
+          ((uint64_t)0x89u << 40) | /* присутствует, доступный 64-битный TSS */
           ((uint64_t)((limit >> 16) & 0x0Fu) << 48) |
           (((base >> 24) & 0xFFULL) << 56);
     high = (base >> 32) & 0xFFFFFFFFULL;
@@ -86,13 +86,13 @@ void gdt_init(uint64_t kernel_stack_top)
     GDT_PTR gdtr;
 
     g_gdt[0] = 0;
-    /* Kernel code: P=1, DPL0, S=1, type=1010 (exec/read), L=1, G=1. */
+    /* Код ядра: P=1, DPL0, S=1, type=1010 (исп./чтение), L=1, G=1. */
     gdt_set_entry(1, 0, 0xFFFFFu, 0x9Au, 0xAu);
-    /* Kernel data: P=1, DPL0, S=1, type=0010 (read/write), DB=1, G=1. */
+    /* Данные ядра: P=1, DPL0, S=1, type=0010 (чтение/запись), DB=1, G=1. */
     gdt_set_entry(2, 0, 0xFFFFFu, 0x92u, 0xCu);
-    /* User code: DPL3. */
+    /* Код пользователя: DPL3. */
     gdt_set_entry(3, 0, 0xFFFFFu, 0xFAu, 0xAu);
-    /* User data: DPL3. */
+    /* Данные пользователя: DPL3. */
     gdt_set_entry(4, 0, 0xFFFFFu, 0xF2u, 0xCu);
 
     memset(&g_tss, 0, sizeof(g_tss));

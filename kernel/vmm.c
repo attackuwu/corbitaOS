@@ -5,13 +5,14 @@
 #include "vmm.h"
 
 /*
- * Virtual memory manager (4-level x86_64 paging).
+ * Менеджер виртуальной памяти (4-уровневая страничная адресация x86_64).
  *
- * The kernel lives in a flat identity-mapped window covering the first 4 GiB
- * of physical memory with 2 MiB supervisor-only pages. That keeps the kernel
- * image, PMM frames, ACPI tables and the GOP framebuffer reachable without
- * extra translation. Userspace is mapped into a separate PML4 slot with 4 KiB
- * pages carrying the USER bit, so ring 3 can never reach the identity map.
+ * Ядро находится в плоском тождественно отображённом окне, покрывающем первые
+ * 4 ГиБ физической памяти 2-МиБ страницами только для супервизора. Так образ
+ * ядра, кадры PMM, таблицы ACPI и фреймбуфер GOP доступны без дополнительного
+ * преобразования. Пользователь отображается в отдельный слот PML4 4-КиБ
+ * страницами с битом USER, поэтому кольцо 3 никогда не дотянется до
+ * тождественного отображения.
  */
 
 #define ADDR_MASK 0x000FFFFFFFFFF000ULL
@@ -50,7 +51,7 @@ static uint64_t *vmm_next_table(uint64_t *table, size_t index, uint64_t flags)
         return next;
     }
     if ((entry & VMM_PS) != 0ULL) {
-        return NULL; /* Refuse to split a huge page silently. */
+        return NULL; /* Отказываемся молча разбивать гигантскую страницу. */
     }
     return table_from_entry(entry);
 }
@@ -67,7 +68,7 @@ int vmm_init(void)
     }
     g_pml4 = (uint64_t *)(uintptr_t)g_pml4_physical;
 
-    /* PML4[0] covers 0..512 GiB; map the first 4 GiB as 2 MiB pages. */
+    /* PML4[0] покрывает 0..512 ГиБ; отображаем первые 4 ГиБ 2-МиБ страницами. */
     uint64_t pdpt_physical = pmm_alloc_frame();
     if (pdpt_physical == 0ULL) {
         return -1;
@@ -132,7 +133,7 @@ int vmm_map_page(uint64_t virtual_address, uint64_t physical_address, uint64_t f
         return -1;
     }
     if (pt[pt_index] != 0ULL) {
-        return -1; /* Already mapped. */
+        return -1; /* Уже отображено. */
     }
 
     pt[pt_index] = (physical_address & ADDR_MASK) | flags | VMM_PRESENT;

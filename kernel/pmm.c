@@ -5,19 +5,19 @@
 #include "string.h"
 
 /*
- * Physical memory manager (bitmap of 4 KiB frames, identity-mapped window
- * limited to the first 4 GiB of physical address space).
+ * Менеджер физической памяти (битмап 4-КиБ кадров, окно тождественного
+ * отображения ограничено первыми 4 ГиБ физического адресного пространства).
  *
- * A set bit means the frame is in use, a clear bit means it is free.
- * pmm_init() reads the UEFI memory map passed by the bootloader, frees all
- * reusable region types and then reserves everything the kernel still needs.
+ * Установленный бит означает занятый кадр, сброшенный — свободный.
+ * pmm_init() читает карту памяти UEFI от загрузчика, освобождает все
+ * переиспользуемые типы областей и затем резервирует всё, что нужно ядру.
  */
 
 #define PMM_MAX_ADDRESS (4ULL * 1024ULL * 1024ULL * 1024ULL)
 #define PMM_MAX_FRAMES (PMM_MAX_ADDRESS / PMM_FRAME_SIZE)
 #define PMM_BITMAP_WORDS (PMM_MAX_FRAMES / 64u)
 
-/* Must match CORBITA_KERNEL_STACK_PAGES in arch/x64/boot/boot.c. */
+/* Должно совпадать с CORBITA_KERNEL_STACK_PAGES в arch/x64/boot/boot.c. */
 #define KERNEL_STACK_PAGES 16u
 
 extern char __kernel_start[];
@@ -101,10 +101,11 @@ static uint64_t read_cr3(void)
 }
 
 /*
- * The kernel runs on the firmware page tables until vmm_init() loads its own
- * CR3. Those tables live in memory that ExitBootServices() makes reusable, so
- * reserve every page-table frame that is still active. Otherwise a PMM
- * allocation could zero a live page table before the switch.
+ * Ядро работает на таблицах страниц прошивки, пока vmm_init() не загрузит
+ * собственный CR3. Эти таблицы находятся в памяти, которую ExitBootServices()
+ * делает переиспользуемой, поэтому резервируем все ещё активные кадры таблиц
+ * страниц. Иначе выделение из PMM могло бы обнулить живую таблицу страниц
+ * до переключения.
  */
 static void pmm_reserve_active_tables(uint64_t table_phys, int level)
 {
@@ -128,7 +129,7 @@ static void pmm_reserve_active_tables(uint64_t table_phys, int level)
             continue;
         }
         if ((level == 3 || level == 2) && (entry & 0x80ULL) != 0ULL) {
-            continue; /* 1 GiB / 2 MiB huge page, no lower-level table. */
+            continue; /* Гигантская страница 1 GiB / 2 MiB, таблиц нижнего уровня нет. */
         }
         next = entry & entry_mask;
         if (next != 0ULL) {
@@ -174,14 +175,14 @@ void pmm_init(const CORBITA_BOOT_INFO *boot_info)
             }
         }
 
-        /* Keep the legacy low memory area untouched. */
+        /* Оставляем область устаревшей нижней памяти нетронутой. */
         pmm_reserve(0ULL, 0x100000ULL);
 
-        /* Kernel image: .text, .rodata, .data and .bss (including this bitmap). */
+        /* Образ ядра: .text, .rodata, .data и .bss (включая этот битмап). */
         pmm_reserve((uint64_t)(uintptr_t)__kernel_start,
                     (uint64_t)(uintptr_t)__kernel_end - (uint64_t)(uintptr_t)__kernel_start);
 
-        /* Bootloader-provided kernel stack, BootInfo page and memory map buffer. */
+        /* Стек ядра от загрузчика, страница BootInfo и буфер карты памяти. */
         if (boot_info->StackTop > (uint64_t)KERNEL_STACK_PAGES * PMM_FRAME_SIZE) {
             pmm_reserve(boot_info->StackTop - (uint64_t)KERNEL_STACK_PAGES * PMM_FRAME_SIZE,
                         (uint64_t)KERNEL_STACK_PAGES * PMM_FRAME_SIZE);
@@ -190,12 +191,12 @@ void pmm_init(const CORBITA_BOOT_INFO *boot_info)
         pmm_reserve(boot_info->MemoryMapAddress,
                     (uint64_t)boot_info->MemoryMapCount * boot_info->MemoryMapDescriptorSize);
 
-        /* Framebuffer is MMIO: never hand it out as a RAM frame. */
+        /* Фреймбуфер — MMIO: никогда не выдаём его как кадр RAM. */
         if (boot_info->FrameBufferBase != 0ULL && boot_info->FrameBufferSize != 0ULL) {
             pmm_reserve(boot_info->FrameBufferBase, boot_info->FrameBufferSize);
         }
 
-        /* Firmware page tables still referenced by CR3 until vmm_init(). */
+        /* Таблицы страниц прошивки, на которые ссылается CR3 до vmm_init(). */
         pmm_reserve_firmware_tables();
     }
 
@@ -226,6 +227,40 @@ uint64_t pmm_alloc_frame(void)
             }
             memset((void *)(uintptr_t)(frame * PMM_FRAME_SIZE), 0, PMM_FRAME_SIZE);
             return frame * PMM_FRAME_SIZE;
+        }
+    }
+    return 0ULL;
+}
+
+uint64_t pmm_alloc_contiguous(size_t frame_count)
+{
+    uint64_t frame;
+    uint64_t run_start = 0ULL;
+    size_t run = 0u;
+    size_t i;
+
+    if (frame_count == 0u || frame_count > PMM_MAX_FRAMES) {
+        return 0ULL;
+    }
+    for (frame = 0ULL; frame < PMM_MAX_FRAMES; ++frame) {
+        if (frame_is_used(frame)) {
+            run = 0u;
+            continue;
+        }
+        if (run == 0u) {
+            run_start = frame;
+        }
+        ++run;
+        if (run == frame_count) {
+            for (i = 0u; i < frame_count; ++i) {
+                frame_mark_used(run_start + i);
+                if (g_free_frames > 0u) {
+                    --g_free_frames;
+                }
+                memset((void *)(uintptr_t)((run_start + i) * PMM_FRAME_SIZE),
+                       0, PMM_FRAME_SIZE);
+            }
+            return run_start * PMM_FRAME_SIZE;
         }
     }
     return 0ULL;

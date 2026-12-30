@@ -17,11 +17,11 @@ typedef struct {
     uint32_t fat_lba;
     uint32_t first_data_lba;
     uint32_t total_sectors;
-    uint32_t cwd_cluster; /* 0 means FAT16 fixed root directory */
+    uint32_t cwd_cluster; /* 0 означает фиксированный корневой каталог FAT16 */
     char     cwd_path[128];
 } FAT_FS;
 
-/* Result codes of fat_chdir(). */
+/* Коды результата fat_chdir(). */
 #define FAT_OK 0
 #define FAT_ERR_NOT_MOUNTED 1
 #define FAT_ERR_NOT_FOUND 2
@@ -29,7 +29,7 @@ typedef struct {
 #define FAT_ERR_IS_DIR 4
 #define FAT_ERR_IO 5
 
-/* Callback for directory iteration; return non-zero to stop early. */
+/* Колбэк обхода каталога; ненулевой возврат останавливает обход досрочно. */
 typedef int (*fat_dir_cb)(const char *name, uint8_t attr, uint32_t first_cluster,
                           uint32_t size, void *ctx);
 

@@ -1165,7 +1165,7 @@ static EFI_STATUS cb_load_elf_kernel(EFI_SYSTEM_TABLE *st, const UINT8 *file_dat
         return EFI_ERROR(status) ? status : EFI_LOAD_ERROR;
     }
 
-    /* Clear the whole range first so every .bss tail and padding byte is zero. */
+    /* Сначала обнуляем весь диапазон, чтобы хвост .bss и байты выравнивания были нулевыми. */
     cb_mem_set((VOID *)(UINTN)load_base, 0, (UINTN)(pages * 4096ULL));
 
     for (i = 0; i < ph_count; ++i) {

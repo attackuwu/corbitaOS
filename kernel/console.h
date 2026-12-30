@@ -20,6 +20,9 @@ typedef struct {
 } CONSOLE_INFO;
 
 void console_init(const CORBITA_BOOT_INFO *info);
+int console_init_virtio(void);
+void console_begin_batch(void);
+void console_end_batch(void);
 void console_clear(void);
 void console_putc(char c);
 void console_puts(const char *s);

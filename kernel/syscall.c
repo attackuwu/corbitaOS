@@ -9,15 +9,21 @@
 #include "keyboard.h"
 #include "string.h"
 #include "syscall.h"
+#include "fat_ops.h"
+#include "pci.h"
+#include "pmm.h"
 #include "user.h"
+#include "virtio.h"
+#include "virtio_blk.h"
+#include "virtio_net.h"
 
 /*
- * int 0x80 system call dispatcher.
+ * Диспетчер системных вызовов int 0x80.
  *
- * Calling convention (userspace -> kernel):
- *   rax = syscall number, rdi/rsi/rdx/r10 = arguments, result in rax.
- * Every user pointer is checked against the mapped userspace regions before
- * the kernel dereferences it.
+ * Соглашение о вызовах (пользователь -> ядро):
+ *   rax = номер системного вызова, rdi/rsi/rdx/r10 = аргументы, результат в rax.
+ * Каждый пользовательский указатель проверяется по отображённым областям
+ * пользователя, прежде чем ядро к нему обратится.
  */
 
 static const CORBITA_BOOT_INFO *g_boot_info;
@@ -79,9 +85,11 @@ static long sys_write(uint64_t user_ptr, uint64_t length)
     if (!user_range_ok(user_ptr, length)) {
         return SYS_ERR_INVALID;
     }
+    console_begin_batch();
     for (i = 0; i < length; ++i) {
         console_putc(s[i]);
     }
+    console_end_batch();
     return (long)length;
 }
 
@@ -330,6 +338,168 @@ static void sys_halt(void)
     }
 }
 
+
+static long sys_pci_list(uint64_t buf_ptr, uint64_t max)
+{
+    size_t total = pci_device_count();
+    size_t count = (total < (size_t)max) ? total : (size_t)max;
+    SYS_PCI_DEV *out;
+    size_t i;
+
+    if (max == 0ULL) {
+        return (long)total;
+    }
+    if (max > 64ULL || !user_range_ok(buf_ptr, max * sizeof(SYS_PCI_DEV))) {
+        return SYS_ERR_INVALID;
+    }
+    out = (SYS_PCI_DEV *)(uintptr_t)buf_ptr;
+    for (i = 0u; i < count; ++i) {
+        const PCI_DEVICE *p = pci_get_device(i);
+        out[i].bus = p->bus;
+        out[i].slot = p->slot;
+        out[i].func = p->func;
+        out[i].class_code = p->class_code;
+        out[i].subclass = p->subclass;
+        out[i].cap_ptr = p->cap_ptr;
+        out[i].vendor_id = p->vendor_id;
+        out[i].device_id = p->device_id;
+    }
+    return (long)count;
+}
+
+static long sys_virtio_info(uint64_t buf_ptr)
+{
+    SYS_VIRTIO_INFO_DATA out;
+    size_t n = virtio_device_count();
+    size_t i;
+
+    if (!user_range_ok(buf_ptr, sizeof(out))) {
+        return SYS_ERR_INVALID;
+    }
+    memset(&out, 0, sizeof(out));
+    if (n > 16u) {
+        n = 16u;
+    }
+    out.count = (uint32_t)n;
+    out.blk_ready = (uint32_t)(virtio_blk_ready() ? 1 : 0);
+    out.blk_capacity = virtio_blk_capacity();
+    out.net_ready = (uint32_t)(virtio_net_ready() ? 1 : 0);
+    if (out.net_ready) {
+        virtio_net_get_mac(out.net_mac);
+    }
+    for (i = 0u; i < n; ++i) {
+        VIRTIO_DEV *v = virtio_get_device(i);
+        out.devs[i].bus = v->pci->bus;
+        out.devs[i].slot = v->pci->slot;
+        out.devs[i].func = v->pci->func;
+        out.devs[i].is_modern = (uint8_t)(v->is_modern ? 1 : 0);
+        out.devs[i].device_id = v->pci->device_id;
+    }
+    memcpy((void *)(uintptr_t)buf_ptr, &out, sizeof(out));
+    return 0;
+}
+
+static long sys_mem_info(uint64_t buf_ptr)
+{
+    SYS_MEM_INFO_DATA out;
+
+    if (!user_range_ok(buf_ptr, sizeof(out))) {
+        return SYS_ERR_INVALID;
+    }
+    out.total_frames = (uint64_t)pmm_total_frames();
+    out.free_frames = (uint64_t)pmm_free_frames();
+    out.used_frames = (uint64_t)pmm_used_frames();
+    memcpy((void *)(uintptr_t)buf_ptr, &out, sizeof(out));
+    return 0;
+}
+
+static long sys_mbr_list(uint64_t buf_ptr)
+{
+    SYS_MBR_DATA out;
+    MBR_PART_INFO parts[4];
+    size_t i;
+
+    if (!user_range_ok(buf_ptr, sizeof(out))) {
+        return SYS_ERR_INVALID;
+    }
+    memset(&out, 0, sizeof(out));
+    if (virtio_blk_ready()) {
+        out.backend = 1u;
+    } else if (ata_current_io() != 0u) {
+        out.backend = 2u;
+    } else {
+        out.backend = 0u;
+    }
+    if (fat_mbr_read(parts)) {
+        out.mbr_valid = 1u;
+        for (i = 0u; i < 4u; ++i) {
+            out.parts[i].bootable = parts[i].bootable;
+            out.parts[i].type = parts[i].type;
+            out.parts[i].lba_start = parts[i].lba_start;
+            out.parts[i].sector_count = parts[i].sector_count;
+        }
+    }
+    memcpy((void *)(uintptr_t)buf_ptr, &out, sizeof(out));
+    return 0;
+}
+
+static long sys_mbr_set(uint64_t idx, uint64_t type, uint64_t lba_start, uint64_t sectors)
+{
+    if (idx >= 4ULL || sectors == 0ULL) {
+        return SYS_ERR_INVALID;
+    }
+    return fat_mbr_set_partition((uint8_t)idx, (uint8_t)type, (uint32_t)lba_start, (uint32_t)sectors) ? 0 : SYS_ERR_IO;
+}
+
+static long sys_mkfs(uint64_t is_fat32, uint64_t part_lba, uint64_t total_sectors, uint64_t label_ptr)
+{
+    char label[16];
+    memset(label, 0, sizeof(label));
+    if (label_ptr != 0ULL) {
+        if (copy_user_string(label, sizeof(label), label_ptr) != 0) {
+            return SYS_ERR_INVALID;
+        }
+    }
+    if (total_sectors < 4096ULL) {
+        return SYS_ERR_INVALID;
+    }
+    if (!fat_format_volume((int)(is_fat32 != 0ULL), (uint32_t)part_lba, (uint32_t)total_sectors, label)) {
+        return SYS_ERR_IO;
+    }
+    return 0;
+}
+
+static long sys_mkdir(uint64_t path_ptr)
+{
+    char path[SYS_MAX_PATH];
+    if (copy_user_string(path, sizeof(path), path_ptr) != 0) return SYS_ERR_INVALID;
+    return fat_mkdir(path) ? 0 : SYS_ERR_IO;
+}
+
+static long sys_write_file(uint64_t path_ptr, uint64_t data_ptr, uint64_t len)
+{
+    char path[SYS_MAX_PATH];
+    if (len > (1ULL << 20)) return SYS_ERR_INVALID;
+    if (len > 0ULL && !user_range_ok(data_ptr, len)) return SYS_ERR_INVALID;
+    if (copy_user_string(path, sizeof(path), path_ptr) != 0) return SYS_ERR_INVALID;
+    return fat_write_file(path, (const uint8_t *)(uintptr_t)data_ptr, (uint32_t)len) ? (long)len : SYS_ERR_IO;
+}
+
+static long sys_remove(uint64_t path_ptr)
+{
+    char path[SYS_MAX_PATH];
+    if (copy_user_string(path, sizeof(path), path_ptr) != 0) return SYS_ERR_INVALID;
+    return fat_remove(path) ? 0 : SYS_ERR_NOT_FOUND;
+}
+
+static long sys_rename(uint64_t old_ptr, uint64_t new_ptr)
+{
+    char old_p[SYS_MAX_PATH], new_p[SYS_MAX_PATH];
+    if (copy_user_string(old_p, sizeof(old_p), old_ptr) != 0) return SYS_ERR_INVALID;
+    if (copy_user_string(new_p, sizeof(new_p), new_ptr) != 0) return SYS_ERR_INVALID;
+    return fat_rename(old_p, new_p) ? 0 : SYS_ERR_IO;
+}
+
 long syscall_dispatch(TRAP_FRAME *frame)
 {
     uint64_t number = frame->rax;
@@ -381,6 +551,26 @@ long syscall_dispatch(TRAP_FRAME *frame)
     case SYS_HALT:
         sys_halt();
         return 0;
+    case SYS_PCI_LIST:
+        return sys_pci_list(a1, a2);
+    case SYS_VIRTIO_INFO:
+        return sys_virtio_info(a1);
+    case SYS_MEM_INFO:
+        return sys_mem_info(a1);
+    case SYS_MBR_LIST:
+        return sys_mbr_list(a1);
+    case SYS_MBR_SET:
+        return sys_mbr_set(a1, a2, a3, a4);
+    case SYS_MKFS:
+        return sys_mkfs(a1, a2, a3, a4);
+    case SYS_MKDIR:
+        return sys_mkdir(a1);
+    case SYS_WRITE_FILE:
+        return sys_write_file(a1, a2, a3);
+    case SYS_REMOVE:
+        return sys_remove(a1);
+    case SYS_RENAME:
+        return sys_rename(a1, a2);
     default:
         return SYS_ERR_INVALID;
     }

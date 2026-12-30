@@ -10,9 +10,10 @@
 #include "trap.h"
 
 /*
- * Interrupt Descriptor Table: CPU exception gates 0..31 (DPL0) and the
- * int 0x80 system call gate (DPL3). Hardware IRQs stay masked because the
- * kernel is fully polled (PS/2 keyboard, ATA PIO, no timer).
+ * Таблица дескрипторов прерываний (IDT): шлюзы исключений процессора 0..31
+ * (DPL0) и шлюз системного вызова int 0x80 (DPL3). Аппаратные IRQ остаются
+ * замаскированными, так как ядро полностью опрашивает устройства
+ * (PS/2 клавиатура, ATA PIO, без таймера).
  */
 
 typedef struct __attribute__((packed)) {
@@ -69,7 +70,7 @@ void idt_init(void)
 
     memset(g_idt, 0, sizeof(g_idt));
     for (i = 0; i < 32u; ++i) {
-        idt_set_gate(i, isr_stub_table[i], 0x8Eu); /* present, DPL0, interrupt gate */
+        idt_set_gate(i, isr_stub_table[i], 0x8Eu); /* присутствует, DPL0, шлюз прерываний */
     }
     idt_set_gate(IDT_VECTOR_SYSCALL, (uint64_t)(uintptr_t)&isr128, 0xEEu); /* DPL3 */
 
@@ -77,7 +78,7 @@ void idt_init(void)
     idtr.base = (uint64_t)(uintptr_t)g_idt;
     __asm__ volatile("lidt %0" : : "m"(idtr));
 
-    /* Mask every legacy PIC IRQ line; the kernel polls its devices. */
+    /* Маскируем все линии IRQ устаревшего PIC; ядро опрашивает устройства. */
     outb(0x21u, 0xFFu);
     outb(0xA1u, 0xFFu);
 }

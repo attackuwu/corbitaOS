@@ -61,6 +61,18 @@ static void shell_exec(const char *line)
         printf("  pwd            - print working directory\n");
         printf("  cat <file>     - print file contents\n");
         printf("  fsinfo         - show mounted filesystem info\n");
+        printf("  pci            - list PCI devices\n");
+        printf("  virtio         - show VirtIO devices (blk/net/gpu)\n");
+        printf("  mem            - show physical memory usage\n");
+        printf("  lsblk          - show block backend & MBR partitions\n");
+        printf("  part           - edit MBR partition entry\n");
+        printf("  mkfs           - format FAT16/FAT32 volume\n");
+        printf("  mkdir <dir>    - create directory\n");
+        printf("  touch <file>   - create empty file\n");
+        printf("  write <f> <t>  - write text to file\n");
+        printf("  rm <path>      - delete file or directory\n");
+        printf("  mv <old> <new> - rename entry\n");
+        printf("  cp <src> <dst> - copy file (up to 16 KiB)\n");
         printf("  history        - show command history\n");
         printf("  color <name>   - white/green/cyan/red/yellow/gray\n");
         printf("  reboot         - reset machine (PS/2)\n");
@@ -111,6 +123,46 @@ static void shell_exec(const char *line)
         cmd_cat(line + 4);
     } else if (str_eq(line, "fsinfo")) {
         cmd_fsinfo();
+    } else if (str_eq(line, "pci")) {
+        cmd_pci();
+    } else if (str_eq(line, "virtio")) {
+        cmd_virtio();
+    } else if (str_eq(line, "mem")) {
+        cmd_mem();
+    } else if (str_eq(line, "lsblk")) {
+        cmd_lsblk();
+    } else if (str_eq(line, "part")) {
+        cmd_part(NULL);
+    } else if (str_starts_with(line, "part ")) {
+        cmd_part(line + 5);
+    } else if (str_eq(line, "mkfs")) {
+        cmd_mkfs(NULL);
+    } else if (str_starts_with(line, "mkfs ")) {
+        cmd_mkfs(line + 5);
+    } else if (str_eq(line, "mkdir")) {
+        cmd_mkdir(NULL);
+    } else if (str_starts_with(line, "mkdir ")) {
+        cmd_mkdir(line + 6);
+    } else if (str_eq(line, "touch")) {
+        cmd_touch(NULL);
+    } else if (str_starts_with(line, "touch ")) {
+        cmd_touch(line + 6);
+    } else if (str_eq(line, "write")) {
+        cmd_write(NULL);
+    } else if (str_starts_with(line, "write ")) {
+        cmd_write(line + 6);
+    } else if (str_eq(line, "rm")) {
+        cmd_rm(NULL);
+    } else if (str_starts_with(line, "rm ")) {
+        cmd_rm(line + 3);
+    } else if (str_eq(line, "mv")) {
+        cmd_mv(NULL);
+    } else if (str_starts_with(line, "mv ")) {
+        cmd_mv(line + 3);
+    } else if (str_eq(line, "cp")) {
+        cmd_cp(NULL);
+    } else if (str_starts_with(line, "cp ")) {
+        cmd_cp(line + 3);
     } else if (str_eq(line, "history")) {
         for (size_t i = 0; i < g_hist_count; ++i) {
             printf("  %2zu  %s\n", i + 1, g_hist[i]);
@@ -177,7 +229,7 @@ static void shell_redraw_line(const char *buf, size_t len, size_t cur,
         con_putc(' ');
     }
 
-    /* Reposition cursor accurately (single-line wrap safe) */
+    /* Точное позиционирование курсора (безопасно при переносе в одной строке) */
     {
         size_t total = prompt_col + cur;
         size_t r = prompt_row + total / cols;
@@ -219,7 +271,7 @@ void shell_main(void)
             con_draw_cursor(0, under);
 
             if (key == '\n') {
-                /* Move to end of line before newline */
+                /* Переход в конец строки перед переводом строки */
                 shell_redraw_line(line, len, len, prompt_row, prompt_col, &prev_len);
                 con_putc('\n');
                 line[len] = '\0';
